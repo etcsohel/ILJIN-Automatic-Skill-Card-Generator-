@@ -1,0 +1,6 @@
+{
+  "name": "ILJIN Skill Card Generator",
+  "description": "Create, arrange, preview, and bulk export print-ready ILJIN Electronics Skill Identification Cards with exact physical dimensions and automatic A4 layout calculation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

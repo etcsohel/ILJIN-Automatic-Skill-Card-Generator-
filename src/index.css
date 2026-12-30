@@ -14,32 +14,86 @@
 html {
   scroll-behavior: smooth;
   font-family: var(--font-sans);
-  background-color: #f8fafc;
+  background-color: #f4f7fb;
   color: #1e293b;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #f8fafc;
+  background-color: #f4f7fb;
+  background-image: radial-gradient(circle at 50% 0%, rgba(219, 234, 254, 0.45) 0%, rgba(244, 247, 251, 0) 480px);
   color: #1e293b;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom hairline focus rings for industrial precision */
+/* Subtle architectural drafting surface for card & A4 sheet previews */
+.drafting-surface {
+  background-color: #eef2f7;
+  background-image: radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Crisp elevated paper sheet shadow simulating real stock */
+.paper-shadow {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 8px 24px -4px rgba(15, 23, 42, 0.1),
+    0 20px 44px -12px rgba(15, 23, 42, 0.08);
+}
+
+/* Single-elevation studio section card */
+.studio-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 4px 16px -6px rgba(15, 23, 42, 0.05);
+}
+
+/* Accessible focus rings */
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-button:focus-visible {
+button:focus-visible,
+a:focus-visible {
   outline: 2px solid #2563eb;
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
-/* Clean print rules in case user ever triggers browser print */
+/* Refined scrollbars for tables and zoomed preview */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media print {
   @page {
     margin: 0;

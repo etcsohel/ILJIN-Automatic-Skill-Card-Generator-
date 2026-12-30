@@ -16,12 +16,18 @@ import {
   cmToPt,
   getPaperSizeCm,
 } from './layoutCalculator';
-import { fetchImageAsDataUrl, loadImage, sanitizeFilename } from './imageUtils';
+import {
+  fetchImageAsDataUrl,
+  imageSrcToDataUrl,
+  loadImage,
+  sanitizeFilename,
+} from './imageUtils';
 
 interface LoadedImageInfo {
   dataUrl: string;
   width: number;
   height: number;
+  format?: 'PNG' | 'JPEG';
 }
 
 /**
@@ -196,7 +202,7 @@ function drawCardVector(
     }
     const px = pBoxX + (pBoxW - drawW) / 2;
     const py = pBoxY + (pBoxH - drawH) / 2;
-    const format = photo.dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+    const format = photo.format ?? (photo.dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG');
     try {
       doc.addImage(photo.dataUrl, format, px, py, drawW, drawH, undefined, 'MEDIUM');
     } catch {
@@ -802,12 +808,12 @@ async function buildCombinedPdfDoc(
       let photoImgEl: HTMLImageElement | null = null;
       if (card.photoDataUrl) {
         try {
-          photoImgEl = await loadImage(card.photoDataUrl);
-          photoInfo = {
-            dataUrl: card.photoDataUrl,
-            width: photoImgEl.naturalWidth || 1,
-            height: photoImgEl.naturalHeight || 1,
-          };
+          if (slot.rotated) {
+            photoImgEl = await loadImage(card.photoDataUrl);
+          } else {
+            const encoded = await imageSrcToDataUrl(card.photoDataUrl);
+            photoInfo = encoded;
+          }
         } catch {
           photoInfo = null;
           photoImgEl = null;
@@ -887,12 +893,7 @@ export async function generateSingleCardPdfDoc(
   let photoInfo: LoadedImageInfo | null = null;
   if (card.photoDataUrl) {
     try {
-      const img = await loadImage(card.photoDataUrl);
-      photoInfo = {
-        dataUrl: card.photoDataUrl,
-        width: img.naturalWidth || 1,
-        height: img.naturalHeight || 1,
-      };
+      photoInfo = await imageSrcToDataUrl(card.photoDataUrl);
     } catch {
       photoInfo = null;
     }

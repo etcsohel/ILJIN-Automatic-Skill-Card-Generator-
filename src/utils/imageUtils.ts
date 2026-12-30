@@ -1,5 +1,5 @@
 /**
- * Load an image from a data URL or path and return HTMLImageElement.
+ * Load an image from a data URL, object URL, or path and return HTMLImageElement.
  */
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -9,6 +9,52 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = () => reject(new Error(`Failed to load image: ${src.slice(0, 64)}`));
     img.src = src;
   });
+}
+
+/**
+ * Convert a base64 data URL into a binary Blob for efficient IndexedDB storage.
+ */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(',');
+  const mimeMatch = /:(.*?);/.exec(parts[0] || '');
+  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const binary = atob(parts[1] || '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
+/**
+ * Convert a Blob or object URL image into a data URL + natural dimensions for jsPDF.
+ */
+export async function imageSrcToDataUrl(
+  src: string,
+  preferredFormat?: 'PNG' | 'JPEG'
+): Promise<{ dataUrl: string; width: number; height: number; format: 'PNG' | 'JPEG' }> {
+  const img = await loadImage(src);
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth || 600;
+  canvas.height = img.naturalHeight || 600;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize canvas context for image encoding.');
+  }
+  const format: 'PNG' | 'JPEG' =
+    preferredFormat ?? (src.startsWith('data:image/png') ? 'PNG' : 'JPEG');
+  if (format === 'JPEG') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.drawImage(img, 0, 0);
+  return {
+    dataUrl:
+      format === 'PNG' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92),
+    width: canvas.width,
+    height: canvas.height,
+    format,
+  };
 }
 
 /**
@@ -50,8 +96,8 @@ export async function cropPhotoToDataUrl(
   options: {
     aspectRatio: number;
     zoom: number;
-    offsetX: number; // -1 to +1 normalized pan
-    offsetY: number; // -1 to +1 normalized pan
+    offsetX: number;
+    offsetY: number;
     outputWidth?: number;
   }
 ): Promise<string> {
@@ -65,11 +111,9 @@ export async function cropPhotoToDataUrl(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas context unavailable for cropping.');
 
-  // White background for transparent PNGs
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, outW, outH);
 
-  // Base cover scale so image completely fills target frame with zero distortion
   const imgRatio = img.naturalWidth / img.naturalHeight;
   let baseW: number;
   let baseH: number;
@@ -98,7 +142,24 @@ export async function cropPhotoToDataUrl(
 }
 
 /**
- * Resize an uploaded raw image if it is excessively large (> 2400px) so
+ * Crop & scale an uploaded photo directly to a compact binary JPEG Blob.
+ */
+export async function cropPhotoToBlob(
+  sourceUrl: string,
+  options: {
+    aspectRatio: number;
+    zoom: number;
+    offsetX: number;
+    offsetY: number;
+    outputWidth?: number;
+  }
+): Promise<Blob> {
+  const dataUrl = await cropPhotoToDataUrl(sourceUrl, options);
+  return dataUrlToBlob(dataUrl);
+}
+
+/**
+ * Resize an uploaded raw image if it is excessively large (> 2000px) so
  * browser memory stays fast during cropping & bulk PDF generation.
  */
 export function readFileAsOptimizedDataUrl(file: File, maxDimension = 2000): Promise<string> {
@@ -134,10 +195,25 @@ export function readFileAsOptimizedDataUrl(file: File, maxDimension = 2000): Pro
   });
 }
 
+/**
+ * Validates that a binary Blob is actually a decodable image.
+ */
+export async function validateImageBlob(blob: Blob): Promise<boolean> {
+  const url = URL.createObjectURL(blob);
+  try {
+    await loadImage(url);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function getImageNaturalSize(
-  dataUrl: string
+  src: string
 ): Promise<{ width: number; height: number }> {
-  return loadImage(dataUrl).then((img) => ({
+  return loadImage(src).then((img) => ({
     width: img.naturalWidth || 1,
     height: img.naturalHeight || 1,
   }));

@@ -8,6 +8,14 @@ export type PageOrientation = 'portrait' | 'landscape';
 
 export type CardRotationMode = '0' | '90' | 'auto';
 
+export type CardSource = 'manual' | 'excel';
+
+export type PhotoSource = 'none' | 'manual' | 'zip';
+
+export type DuplicateImportMode = 'update' | 'skip' | 'new';
+
+export type InputMethodTab = 'manual' | 'excel' | 'zip';
+
 export interface ProductionOperation {
   key:
     | 'laserBarcodePasting'
@@ -66,7 +74,12 @@ export interface EmployeeCard {
   employeeName: string;
   productionLine: string;
   gender: GenderValue;
+  /** Runtime object URL or data URL for rendering & PDF export (not stored as large base64 in localStorage) */
   photoDataUrl: string | null;
+  /** Persistent key pointing to a binary Blob in IndexedDB `photo_blobs` store */
+  photoBlobKey?: string | null;
+  photoSource?: PhotoSource;
+  source?: CardSource;
   issueDate: string;
   issuedBy: string;
   skillRevisionNumber: string;
@@ -75,6 +88,181 @@ export interface EmployeeCard {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface PhotoVaultEntry {
+  id: string;
+  originalFilename: string;
+  stem: string;
+  normalizedStem: string;
+  mimeType: string;
+  size: number;
+  blobKey: string;
+  uploadedAt: number;
+  /** Runtime object URL populated when hydrated in React state */
+  previewUrl?: string;
+}
+
+export interface PhotoMatchingRule {
+  mode: 'exact' | 'flexible';
+  stripPrefix: string;
+  stripSuffix: string;
+  splitDelimiter: string;
+  allowOverwriteManual: boolean;
+}
+
+export const DEFAULT_MATCHING_RULE: PhotoMatchingRule = {
+  mode: 'exact',
+  stripPrefix: '',
+  stripSuffix: '',
+  splitDelimiter: '',
+  allowOverwriteManual: false,
+};
+
+export interface PhotoMatchReport {
+  totalFound: number;
+  matchedCount: number;
+  unmatchedVaultIds: string[];
+  employeesMissingPhotoIds: string[];
+  duplicateFilenames: string[];
+  invalidFiles: { filename: string; reason: string }[];
+  ambiguousMatches: { filename: string; candidateEmployeeNumbers: string[] }[];
+  skippedManualCount: number;
+  lastRunAt: number;
+}
+
+export type ExcelFieldKey =
+  | 'employeeNumber'
+  | 'employeeName'
+  | 'productionLine'
+  | 'gender'
+  | 'issueDate'
+  | 'issuedBy'
+  | 'skillRevisionNumber'
+  | 'skillRevisionDate'
+  | 'laserBarcodePasting'
+  | 'printer'
+  | 'spi'
+  | 'pickPlace'
+  | 'preAoi'
+  | 'postAoi'
+  | 'icProgramming'
+  | 'manualCompPlacement'
+  | 'visualInspection';
+
+export interface ExcelColumnSpec {
+  key: ExcelFieldKey;
+  templateHeader: string;
+  label: string;
+  required?: boolean;
+  aliases: string[];
+}
+
+export const EXCEL_COLUMNS: readonly ExcelColumnSpec[] = [
+  {
+    key: 'employeeNumber',
+    templateHeader: 'Emp_No',
+    label: 'Employee Number',
+    required: true,
+    aliases: ['empno', 'employeenumber', 'employeeno', 'empid', 'employeeid', 'id', 'idno', 'badge'],
+  },
+  {
+    key: 'employeeName',
+    templateHeader: 'Emp_Name',
+    label: 'Employee Name',
+    required: true,
+    aliases: ['empname', 'employeename', 'name', 'fullname', 'operatorname'],
+  },
+  {
+    key: 'productionLine',
+    templateHeader: 'Prod_Line',
+    label: 'Production Line',
+    aliases: ['prodline', 'productionline', 'line', 'department', 'dept', 'smtline'],
+  },
+  {
+    key: 'gender',
+    templateHeader: 'Gender',
+    label: 'Gender',
+    aliases: ['gender', 'sex'],
+  },
+  {
+    key: 'issueDate',
+    templateHeader: 'Issue_Date',
+    label: 'ID Card Issue Date',
+    aliases: ['issuedate', 'idcardissuedate', 'cardissuedate', 'dateofissue'],
+  },
+  {
+    key: 'issuedBy',
+    templateHeader: 'Issued_By',
+    label: 'Issued By',
+    aliases: ['issuedby', 'issuer', 'approvedby', 'authorizedby'],
+  },
+  {
+    key: 'skillRevisionNumber',
+    templateHeader: 'Revision_No',
+    label: 'Skill Revision No.',
+    aliases: ['revisionno', 'revno', 'skillrevisionno', 'skillrevisionnumber', 'revnumber', 'revision'],
+  },
+  {
+    key: 'skillRevisionDate',
+    templateHeader: 'Revision_Date',
+    label: 'Skill Revision Date',
+    aliases: ['revisiondate', 'revdate', 'skillrevisiondate'],
+  },
+  {
+    key: 'laserBarcodePasting',
+    templateHeader: 'LASER_BARCODE',
+    label: 'LASER & BARCODE PASTING',
+    aliases: ['laserbarcode', 'laserbarcodepasting', 'laserandbarcodepasting', 'laser', 'barcodepasting'],
+  },
+  {
+    key: 'printer',
+    templateHeader: 'PRINTER',
+    label: 'PRINTER',
+    aliases: ['printer', 'solderprinter', 'screenprinter', 'printing'],
+  },
+  {
+    key: 'spi',
+    templateHeader: 'SPI',
+    label: 'SPI',
+    aliases: ['spi', 'solderpasteinspection'],
+  },
+  {
+    key: 'pickPlace',
+    templateHeader: 'PICK_PLACE',
+    label: 'PICK & PLACE',
+    aliases: ['pickplace', 'pickandplace', 'pnp', 'smtplacement', 'mounter'],
+  },
+  {
+    key: 'preAoi',
+    templateHeader: 'PRE_AOI',
+    label: 'PRE - AOI',
+    aliases: ['preaoi', 'preaoimachine', 'preoptical'],
+  },
+  {
+    key: 'postAoi',
+    templateHeader: 'POST_AOI',
+    label: 'POST - AOI',
+    aliases: ['postaoi', 'postaoimachine', 'postoptical'],
+  },
+  {
+    key: 'icProgramming',
+    templateHeader: 'IC_PROGRAMMING',
+    label: 'IC PROGRAMMING',
+    aliases: ['icprogramming', 'icprog', 'programming', 'firmware'],
+  },
+  {
+    key: 'manualCompPlacement',
+    templateHeader: 'MANUAL_PLACEMENT',
+    label: 'MANUAL COMP. PLACEMENT',
+    aliases: ['manualplacement', 'manualcompplacement', 'manualcomponentplacement', 'manualinsertion', 'mi'],
+  },
+  {
+    key: 'visualInspection',
+    templateHeader: 'VISUAL_INSPECTION',
+    label: 'VISUAL INSPECTION',
+    aliases: ['visualinspection', 'visual', 'vi', 'finalinspection', 'qc'],
+  },
+] as const;
 
 export interface DocumentFooterSettings {
   docNo: string;
@@ -159,6 +347,9 @@ export function createBlankCardDraft(): Omit<EmployeeCard, 'id' | 'createdAt' | 
     productionLine: '',
     gender: '',
     photoDataUrl: null,
+    photoBlobKey: null,
+    photoSource: 'none',
+    source: 'manual',
     issueDate: '',
     issuedBy: '',
     skillRevisionNumber: '',
@@ -174,34 +365,31 @@ export function createBlankCardDraft(): Omit<EmployeeCard, 'id' | 'createdAt' | 
  * read these exact fractions to guarantee visual and physical parity.
  */
 export const CARD_GEOMETRY = {
-  // Horizontal column fractions (sum = 1.0)
-  colLeft: 0.255, // Logo & Photo column
-  colOp: 0.308, // Process / Operation
-  colCurrent: 0.212, // Current/Multi Skill
-  colLevel: 0.225, // Skill Level / Prod.Line / Gender / Issued By
+  colLeft: 0.255,
+  colOp: 0.308,
+  colCurrent: 0.212,
+  colLevel: 0.225,
 
-  // Vertical row fractions (sum = 1.0)
-  rowTitle: 0.062, // "Skill Identification Card"
-  rowMeta: 0.06, // Each of the 4 metadata rows (Emp.No, Emp.Name, Issue Date, Rev No)
-  rowTableHeader: 0.066, // "Process / Operation" header
-  rowOp: 0.06, // Each of the 9 operation rows (9 * 0.06 = 0.54)
-  rowFooter: 0.092, // Footer row (Doc No / Issue Date / Rev.No./Date / Value)
+  rowTitle: 0.062,
+  rowMeta: 0.06,
+  rowTableHeader: 0.066,
+  rowOp: 0.06,
+  rowFooter: 0.092,
 
-  // Derived aggregates
   get topSectionHeight() {
-    return this.rowTitle + this.rowMeta * 4; // 0.302
+    return this.rowTitle + this.rowMeta * 4;
   },
   get bodySectionHeight() {
-    return this.rowTableHeader + this.rowOp * 9; // 0.606
+    return this.rowTableHeader + this.rowOp * 9;
   },
   get rightStart() {
-    return this.colLeft; // 0.255
+    return this.colLeft;
   },
   get opEnd() {
-    return this.colLeft + this.colOp; // 0.563
+    return this.colLeft + this.colOp;
   },
   get currentEnd() {
-    return this.colLeft + this.colOp + this.colCurrent; // 0.775
+    return this.colLeft + this.colOp + this.colCurrent;
   },
 } as const;
 
@@ -209,13 +397,12 @@ export function getPhotoBoxAspectRatio(cardWidthCm: number, cardHeightCm: number
   const safeW = cardWidthCm > 0 ? cardWidthCm : 9;
   const safeH = cardHeightCm > 0 ? cardHeightCm : 5;
   const boxW = safeW * CARD_GEOMETRY.colLeft * 0.84;
-  const boxH = safeH * CARD_GEOMETRY.bodySectionHeight * 0.90;
+  const boxH = safeH * CARD_GEOMETRY.bodySectionHeight * 0.9;
   return boxW / boxH;
 }
 
 export function formatDisplayDate(isoOrRaw: string): string {
   if (!isoOrRaw) return '';
-  // Convert yyyy-mm-dd from HTML date input to dd/mm/yyyy to match original ILJIN card format
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoOrRaw.trim());
   if (match) {
     return `${match[3]}/${match[2]}/${match[1]}`;

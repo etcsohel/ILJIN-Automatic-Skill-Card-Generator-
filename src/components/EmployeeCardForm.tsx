@@ -20,6 +20,7 @@ interface EmployeeCardFormProps {
   footer: DocumentFooterSettings;
   cardWidthCm: number;
   cardHeightCm: number;
+  embedded?: boolean;
   onChange: (next: CardDraft) => void;
   onSubmit: (prepareNewAfter: boolean) => void;
   onCancelEdit: () => void;
@@ -34,6 +35,7 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
   footer,
   cardWidthCm,
   cardHeightCm,
+  embedded = false,
   onChange,
   onSubmit,
   onCancelEdit,
@@ -61,42 +63,41 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
     onSubmit(false);
   };
 
-  return (
-    <section id="editor" className="scroll-mt-20">
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              {editingCardId ? '1. Edit Employee Card' : '1. Employee Card Editor'}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {editingCardId
-                ? `Updating existing card ${draft.employeeNumber || ''} — changes will replace the saved entry.`
-                : 'Enter employee details, upload a photograph, and assign production skill levels.'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {editingCardId && (
-              <button
-                type="button"
-                onClick={onCancelEdit}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                Cancel Edit
-              </button>
-            )}
+  const innerContent = (
+    <>
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${embedded ? 'pb-4 mb-5 border-b border-slate-200' : 'px-5 py-4 border-b border-slate-200'}`}>
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">
+            {editingCardId ? 'Editing Existing Employee Card' : 'Manual Employee Entry'}
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {editingCardId
+              ? `Updating card ${draft.employeeNumber || ''} — saving replaces the existing record without creating a duplicate.`
+              : 'Enter employee details, upload a photograph, and assign production skill levels.'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {editingCardId && (
             <button
               type="button"
-              onClick={onResetForm}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              onClick={onCancelEdit}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Reset Form
+              Cancel Edit
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={onResetForm}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset Form
+          </button>
         </div>
+      </div>
 
-        <form onSubmit={handleFormSubmit} className="p-5">
+      <form onSubmit={handleFormSubmit} className={embedded ? '' : 'p-5'}>
           <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_0.85fr] gap-6 items-start">
             {/* Left Column: Employee Metadata + Photo + Skills */}
             <div className="space-y-6 min-w-0">
@@ -117,7 +118,7 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
                       type="text"
                       value={draft.employeeNumber}
                       onChange={(e) => updateField('employeeNumber', e.target.value)}
-                      placeholder="e.g., SFL0148"
+                      placeholder="e.g., ILFTE5022"
                       className={`w-full px-3 py-2 text-sm rounded-lg border bg-white text-slate-900 placeholder:text-slate-400 transition-colors ${
                         errors.employeeNumber ? 'border-red-400' : 'border-slate-300 hover:border-slate-400'
                       }`}
@@ -140,7 +141,7 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
                       type="text"
                       value={draft.employeeName}
                       onChange={(e) => updateField('employeeName', e.target.value)}
-                      placeholder="e.g., SABIKUN NAHAR"
+                      placeholder="e.g., SOHEL RANA"
                       className={`w-full px-3 py-2 text-sm rounded-lg border bg-white text-slate-900 placeholder:text-slate-400 transition-colors ${
                         errors.employeeName ? 'border-red-400' : 'border-slate-300 hover:border-slate-400'
                       }`}
@@ -257,10 +258,10 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
                 onChange={(nextSkills) => updateField('skills', nextSkills)}
               />
 
-              <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-blue-600 text-white shadow-sm hover:bg-blue-700 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {editingCardId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                   {editingCardId ? 'Update Card' : 'Add Card to Collection'}
@@ -269,7 +270,7 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
                 <button
                   type="button"
                   onClick={() => onSubmit(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium rounded-lg border border-blue-200 bg-blue-50/80 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   {editingCardId ? 'Update & Start New' : 'Save & Add Another Card'}
@@ -280,15 +281,18 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
             {/* Right Column: Live Proportional Card Preview */}
             <div className="xl:sticky xl:top-20 space-y-3 min-w-0">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">Live Card Template Preview</h3>
-                <span className="font-mono text-xs text-slate-500 tabular-nums">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Live Card Preview</h3>
+                  <p className="text-[11px] text-slate-500">Updates instantly as you type or upload a photo.</p>
+                </div>
+                <span className="font-mono text-xs font-medium text-slate-600 tabular-nums">
                   {formatCm(cardWidthCm)} × {formatCm(cardHeightCm)} cm
                 </span>
               </div>
 
-              <div className="p-4 sm:p-5 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center">
+              <div className="drafting-surface p-5 sm:p-7 rounded-xl border border-slate-200/90 flex items-center justify-center">
                 <div
-                  className="w-full max-w-[540px] shadow-md bg-white"
+                  className="w-full max-w-[540px] paper-shadow bg-white ring-1 ring-slate-900/5"
                   style={{ aspectRatio: `${Math.max(1, cardWidthCm)} / ${Math.max(1, cardHeightCm)}` }}
                 >
                   <SkillCard
@@ -300,12 +304,12 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <span>Master Template: Doc No. {footer.docNo}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
+                <span className="font-mono text-[11px]">Template: {footer.docNo}</span>
                 <button
                   type="button"
                   onClick={onDownloadDraftSingle}
-                  className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export This Card PDF
@@ -314,6 +318,17 @@ export const EmployeeCardForm: React.FC<EmployeeCardFormProps> = ({
             </div>
           </div>
         </form>
+      </>
+  );
+
+  if (embedded) {
+    return innerContent;
+  }
+
+  return (
+    <section id="editor" className="scroll-mt-20">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        {innerContent}
       </div>
     </section>
   );

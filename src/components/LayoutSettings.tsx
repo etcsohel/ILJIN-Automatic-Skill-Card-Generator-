@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { RotateCcw, AlertCircle, Upload, CheckCircle2 } from 'lucide-react';
+import { RotateCcw, AlertCircle, Upload, CheckCircle2, ChevronDown } from 'lucide-react';
 import {
   CardRotationMode,
   DEFAULT_FOOTER_SETTINGS,
@@ -10,7 +10,7 @@ import {
   PaperSizeKey,
   PrintLayoutSettings,
 } from '../types/skillCard';
-import { CardLayoutResult } from '../utils/layoutCalculator';
+import { CardLayoutResult, formatCm } from '../utils/layoutCalculator';
 import { readFileAsOptimizedDataUrl } from '../utils/imageUtils';
 
 interface LayoutSettingsProps {
@@ -32,6 +32,8 @@ export const LayoutSettings: React.FC<LayoutSettingsProps> = ({
 }) => {
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [isFooterOpen, setIsFooterOpen] = useState(false);
 
   const updateNumber = (key: keyof PrintLayoutSettings, raw: string) => {
     const parsed = parseFloat(raw);
@@ -59,26 +61,58 @@ export const LayoutSettings: React.FC<LayoutSettingsProps> = ({
   };
 
   return (
-    <section id="settings" className="scroll-mt-20">
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">3. Print Layout Settings</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Customize physical dimensions in centimeters. Card capacity per page updates automatically.
-            </p>
+    <section id="settings" className="scroll-mt-20 space-y-4">
+      {/* 1. Collapsible Print Layout Settings (collapsed by default) */}
+      <div className="studio-card rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsPrintOpen((prev) => !prev)}
+          aria-expanded={isPrintOpen}
+          aria-controls="print-layout-panel"
+          className="w-full flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-slate-50/50 hover:bg-slate-50 transition-colors text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="font-mono text-xs font-semibold text-blue-600 tabular-nums shrink-0">03</span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-slate-900 leading-tight">Print Layout Settings</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Customize card dimensions, spacing, margins, paper size, and rotation.
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onResetSettings}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset to Default Settings
-          </button>
-        </div>
 
-        <div className="p-5 space-y-6">
+          <div className="flex items-center gap-3 ml-auto shrink-0">
+            {!layoutResult.valid ? (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600">
+                <AlertCircle className="w-3.5 h-3.5" />
+                Layout error
+              </span>
+            ) : (
+              <span className="hidden sm:inline text-xs text-slate-500 font-mono tabular-nums">
+                {formatCm(settings.cardWidthCm)} × {formatCm(settings.cardHeightCm)} cm · {settings.paperSize}{' '}
+                {settings.orientation} · {layoutResult.cardsPerPage}/page
+              </span>
+            )}
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
+                isPrintOpen ? 'rotate-180 text-blue-600' : ''
+              }`}
+            />
+          </div>
+        </button>
+
+        {isPrintOpen && (
+          <div id="print-layout-panel" className="p-6 space-y-6 border-t border-slate-200/80">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onResetSettings}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset to Default Settings
+              </button>
+            </div>
           {/* Validation / Optimization Banner */}
           {!layoutResult.valid ? (
             <div
@@ -381,17 +415,47 @@ export const LayoutSettings: React.FC<LayoutSettingsProps> = ({
               </label>
             </div>
           </div>
+          </div>
+        )}
+      </div>
 
-          {/* Document Footer & Branding Customization */}
-          <div className="pt-5 border-t border-slate-200 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                Card Template Footer &amp; Logo
-              </h3>
+      {/* 2. Collapsible Card Template Footer & Logo (collapsed by default) */}
+      <div className="studio-card rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsFooterOpen((prev) => !prev)}
+          aria-expanded={isFooterOpen}
+          aria-controls="card-footer-logo-panel"
+          className="w-full flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-slate-50/50 hover:bg-slate-50 transition-colors text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-900 leading-tight">
+              Card Template Footer &amp; Logo
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Edit document number, issue date, revision date, company name, or upload a custom logo.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 ml-auto shrink-0">
+            <span className="hidden sm:inline text-xs text-slate-500 font-mono">
+              {footer.docNo} · {footer.issueDate}
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
+                isFooterOpen ? 'rotate-180 text-blue-600' : ''
+              }`}
+            />
+          </div>
+        </button>
+
+        {isFooterOpen && (
+          <div id="card-footer-logo-panel" className="p-6 space-y-4 border-t border-slate-200/80">
+            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => onChangeFooter(DEFAULT_FOOTER_SETTINGS)}
-                className="text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
               >
                 Restore Original Footer &amp; Logo
               </button>
@@ -481,7 +545,7 @@ export const LayoutSettings: React.FC<LayoutSettingsProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );

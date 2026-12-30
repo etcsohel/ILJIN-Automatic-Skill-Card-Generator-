@@ -8,6 +8,9 @@ import {
   AlertCircle,
   Loader2,
   Eye,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
 } from 'lucide-react';
 import {
   DocumentFooterSettings,
@@ -19,6 +22,7 @@ import { SkillCard } from './SkillCard';
 
 interface PrintPreviewProps {
   cards: EmployeeCard[];
+  selectedCount: number;
   settings: PrintLayoutSettings;
   footer: DocumentFooterSettings;
   layoutResult: CardLayoutResult;
@@ -29,24 +33,27 @@ interface PrintPreviewProps {
     total: number;
   };
   onDownloadCombined: () => void;
+  onDownloadSelectedCombined: () => void;
   onDownloadZip: () => void;
 }
 
 export const PrintPreview: React.FC<PrintPreviewProps> = ({
   cards,
+  selectedCount,
   settings,
   footer,
   layoutResult,
   exportState,
   onDownloadCombined,
+  onDownloadSelectedCombined,
   onDownloadZip,
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [showMarginOverlay, setShowMarginOverlay] = useState(true);
+  const [zoomMode, setZoomMode] = useState<'fit' | number>('fit');
 
   const totalPages = Math.max(1, layoutResult.totalPages);
 
-  // Clamp current page whenever cards or layout capacity changes
   useEffect(() => {
     setCurrentPage((prev) => Math.min(Math.max(1, prev), totalPages));
   }, [totalPages]);
@@ -64,21 +71,46 @@ export const PrintPreview: React.FC<PrintPreviewProps> = ({
   const paperAspect = `${layoutResult.paperWidthCm} / ${layoutResult.paperHeightCm}`;
   const isLandscape = layoutResult.paperWidthCm > layoutResult.paperHeightCm;
 
+  const baseMaxPx = isLandscape ? 820 : 590;
+  const resolvedWidthStyle =
+    zoomMode === 'fit'
+      ? { width: '100%', maxWidth: `${baseMaxPx}px` }
+      : { width: `${Math.round(baseMaxPx * (zoomMode / 100))}px`, maxWidth: 'none' };
+
   const marginLeftPct = (settings.marginLeftCm / layoutResult.paperWidthCm) * 100;
   const marginTopPct = (settings.marginTopCm / layoutResult.paperHeightCm) * 100;
   const availWPct = (layoutResult.availableWidthCm / layoutResult.paperWidthCm) * 100;
   const availHPct = (layoutResult.availableHeightCm / layoutResult.paperHeightCm) * 100;
 
+  const handleZoomIn = () => {
+    setZoomMode((prev) => {
+      const current = prev === 'fit' ? 100 : prev;
+      return Math.min(200, current + 25);
+    });
+  };
+
+  const handleZoomOut = () => {
+    setZoomMode((prev) => {
+      const current = prev === 'fit' ? 100 : prev;
+      return Math.max(50, current - 25);
+    });
+  };
+
   return (
     <section id="preview" className="scroll-mt-20">
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="studio-card rounded-2xl overflow-hidden">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-5 py-4 border-b border-slate-200">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">4. Print Layout Preview &amp; Export</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Live {settings.paperSize} {settings.orientation} sheet preview using exact calculated physical positions.
-            </p>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-6 py-4 border-b border-slate-200/80 bg-slate-50/50">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-xs font-semibold text-blue-600 tabular-nums">04</span>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 leading-tight">
+                Print Layout Preview &amp; Export
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Live {settings.paperSize} {settings.orientation} sheet preview using exact calculated physical positions.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -95,8 +127,20 @@ export const PrintPreview: React.FC<PrintPreviewProps> = ({
               )}
               {exportState.active && exportState.mode === 'combined'
                 ? `Exporting ${exportState.progress}/${exportState.total}...`
-                : 'Download Combined PDF'}
+                : 'Download All PDF'}
             </button>
+
+            {selectedCount > 0 && (
+              <button
+                type="button"
+                onClick={onDownloadSelectedCombined}
+                disabled={isExportDisabled}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Selected PDF ({selectedCount})
+              </button>
+            )}
 
             <button
               type="button"
@@ -111,12 +155,14 @@ export const PrintPreview: React.FC<PrintPreviewProps> = ({
               )}
               {exportState.active && exportState.mode === 'zip'
                 ? `Zipping ${exportState.progress}/${exportState.total}...`
-                : 'Download Individual PDFs'}
+                : selectedCount > 0
+                ? `Individual ZIP (${selectedCount})`
+                : 'Individual PDFs (ZIP)'}
             </button>
           </div>
         </div>
 
-        {/* Summary Metrics Bar (clean single-line unboxed values with tabular-nums) */}
+        {/* Summary Metrics Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 border-b border-slate-200 bg-slate-50/70">
           <div className="px-4 py-3">
             <div className="text-[11px] font-medium text-slate-500">Total Cards</div>
@@ -161,17 +207,52 @@ export const PrintPreview: React.FC<PrintPreviewProps> = ({
           </div>
         </div>
 
-        {/* Print Scale Instruction Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-slate-200 bg-blue-50/50 text-xs text-slate-700">
-          <div className="flex items-center gap-2 font-medium">
+        {/* Print Instruction + Zoom Controls Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 border-b border-slate-200 bg-blue-50/50 text-xs text-slate-700">
+          <div className="flex items-center gap-2 font-semibold text-slate-800">
             <Printer className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-            <span>Print at Actual Size / 100% Scale. Disable Fit to Page.</span>
+            <span>PRINT AT ACTUAL SIZE / 100% SCALE. DISABLE FIT TO PAGE.</span>
           </div>
-          <div className="flex items-center gap-4">
-            <span className="text-slate-500 font-mono text-[11px] tabular-nums hidden sm:inline">
-              Printable area: {formatCm(layoutResult.availableWidthCm)} ×{' '}
-              {formatCm(layoutResult.availableHeightCm)} cm
-            </span>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-md p-0.5">
+              <button
+                type="button"
+                onClick={handleZoomOut}
+                title="Zoom out"
+                aria-label="Zoom out preview"
+                className="p-1 rounded hover:bg-slate-100 text-slate-600 cursor-pointer"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <span className="font-mono text-[11px] tabular-nums text-slate-700 px-1.5 min-w-[44px] text-center">
+                {zoomMode === 'fit' ? 'Fit' : `${zoomMode}%`}
+              </span>
+              <button
+                type="button"
+                onClick={handleZoomIn}
+                title="Zoom in"
+                aria-label="Zoom in preview"
+                className="p-1 rounded hover:bg-slate-100 text-slate-600 cursor-pointer"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomMode('fit')}
+                title="Fit to preview"
+                aria-label="Fit preview to screen"
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                  zoomMode === 'fit'
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Maximize2 className="w-3 h-3" />
+                Fit
+              </button>
+            </div>
+
             <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -186,7 +267,7 @@ export const PrintPreview: React.FC<PrintPreviewProps> = ({
         </div>
 
         {/* Live Paper Sheet Canvas */}
-        <div className="p-5 sm:p-8 bg-slate-100/90 flex flex-col items-center gap-5 min-h-[420px]">
+        <div className="drafting-surface p-6 sm:p-10 flex flex-col items-center gap-6 min-h-[440px] overflow-x-auto">
           {!layoutResult.valid ? (
             <div className="my-auto max-w-md bg-white border border-red-200 rounded-xl p-6 text-center space-y-2 shadow-sm">
               <AlertCircle className="w-6 h-6 text-red-500 mx-auto" />
@@ -195,105 +276,101 @@ export const PrintPreview: React.FC<PrintPreviewProps> = ({
             </div>
           ) : (
             <>
-              {/* Scaled realistic paper page */}
-              <div
-                className={`relative bg-white shadow-lg border border-slate-300/90 overflow-hidden w-full ${
-                  isLandscape ? 'max-w-[820px]' : 'max-w-[590px]'
-                }`}
-                style={{ aspectRatio: paperAspect }}
-                aria-label={`${settings.paperSize} ${settings.orientation} preview page ${currentPage} of ${totalPages}`}
-              >
-                {/* Printable margin dashed boundary guide (screen-only aid) */}
-                {showMarginOverlay && (
-                  <div
-                    className="pointer-events-none absolute border border-dashed border-blue-300/80"
-                    style={{
-                      left: `${marginLeftPct}%`,
-                      top: `${marginTopPct}%`,
-                      width: `${availWPct}%`,
-                      height: `${availHPct}%`,
-                    }}
-                  />
-                )}
-
-                {/* Faint empty slot outlines for unoccupied slots on the sheet */}
-                {layoutResult.pageSlots.map((emptySlot) => (
-                  <div
-                    key={`slot-bg-${emptySlot.index}`}
-                    className="pointer-events-none absolute border border-dashed border-slate-200/90"
-                    style={{
-                      left: `${(emptySlot.xCm / layoutResult.paperWidthCm) * 100}%`,
-                      top: `${(emptySlot.yCm / layoutResult.paperHeightCm) * 100}%`,
-                      width: `${(emptySlot.slotWidthCm / layoutResult.paperWidthCm) * 100}%`,
-                      height: `${(emptySlot.slotHeightCm / layoutResult.paperHeightCm) * 100}%`,
-                    }}
-                  />
-                ))}
-
-                {/* Placed live employee SkillCard components */}
-                {pageCards.map(({ card, slot }) => {
-                  const leftPct = (slot.xCm / layoutResult.paperWidthCm) * 100;
-                  const topPct = (slot.yCm / layoutResult.paperHeightCm) * 100;
-                  const wPct = (slot.slotWidthCm / layoutResult.paperWidthCm) * 100;
-                  const hPct = (slot.slotHeightCm / layoutResult.paperHeightCm) * 100;
-
-                  return (
+              <div className="w-full flex justify-center overflow-x-auto pb-2">
+                <div
+                  className="relative bg-white paper-shadow ring-1 ring-slate-900/5 overflow-hidden shrink-0"
+                  style={{ ...resolvedWidthStyle, aspectRatio: paperAspect }}
+                  aria-label={`${settings.paperSize} ${settings.orientation} preview page ${currentPage} of ${totalPages}`}
+                >
+                  {showMarginOverlay && (
                     <div
-                      key={card.id}
-                      className="absolute overflow-hidden bg-white"
+                      className="pointer-events-none absolute border border-dashed border-blue-300/80"
                       style={{
-                        left: `${leftPct}%`,
-                        top: `${topPct}%`,
-                        width: `${wPct}%`,
-                        height: `${hPct}%`,
+                        left: `${marginLeftPct}%`,
+                        top: `${marginTopPct}%`,
+                        width: `${availWPct}%`,
+                        height: `${availHPct}%`,
                       }}
-                    >
-                      {slot.rotated ? (
-                        <div className="relative w-full h-full flex items-center justify-center">
-                          <div
-                            style={{
-                              width: `${(slot.cardWidthCm / slot.slotWidthCm) * 100}%`,
-                              height: `${(slot.cardHeightCm / slot.slotHeightCm) * 100}%`,
-                              transform: 'rotate(90deg)',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <SkillCard
-                              card={card}
-                              footer={footer}
-                              cardWidthCm={slot.cardWidthCm}
-                              cardHeightCm={slot.cardHeightCm}
-                            />
+                    />
+                  )}
+
+                  {layoutResult.pageSlots.map((emptySlot) => (
+                    <div
+                      key={`slot-bg-${emptySlot.index}`}
+                      className="pointer-events-none absolute border border-dashed border-slate-200/90"
+                      style={{
+                        left: `${(emptySlot.xCm / layoutResult.paperWidthCm) * 100}%`,
+                        top: `${(emptySlot.yCm / layoutResult.paperHeightCm) * 100}%`,
+                        width: `${(emptySlot.slotWidthCm / layoutResult.paperWidthCm) * 100}%`,
+                        height: `${(emptySlot.slotHeightCm / layoutResult.paperHeightCm) * 100}%`,
+                      }}
+                    />
+                  ))}
+
+                  {pageCards.map(({ card, slot }) => {
+                    const leftPct = (slot.xCm / layoutResult.paperWidthCm) * 100;
+                    const topPct = (slot.yCm / layoutResult.paperHeightCm) * 100;
+                    const wPct = (slot.slotWidthCm / layoutResult.paperWidthCm) * 100;
+                    const hPct = (slot.slotHeightCm / layoutResult.paperHeightCm) * 100;
+
+                    return (
+                      <div
+                        key={card.id}
+                        className="absolute overflow-hidden bg-white"
+                        style={{
+                          left: `${leftPct}%`,
+                          top: `${topPct}%`,
+                          width: `${wPct}%`,
+                          height: `${hPct}%`,
+                        }}
+                      >
+                        {slot.rotated ? (
+                          <div className="relative w-full h-full flex items-center justify-center">
+                            <div
+                              style={{
+                                width: `${(slot.cardWidthCm / slot.slotWidthCm) * 100}%`,
+                                height: `${(slot.cardHeightCm / slot.slotHeightCm) * 100}%`,
+                                transform: 'rotate(90deg)',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <SkillCard
+                                card={card}
+                                footer={footer}
+                                cardWidthCm={slot.cardWidthCm}
+                                cardHeightCm={slot.cardHeightCm}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      ) : (
-                        <SkillCard
-                          card={card}
-                          footer={footer}
-                          cardWidthCm={slot.cardWidthCm}
-                          cardHeightCm={slot.cardHeightCm}
-                        />
-                      )}
+                        ) : (
+                          <SkillCard
+                            card={card}
+                            footer={footer}
+                            cardWidthCm={slot.cardWidthCm}
+                            cardHeightCm={slot.cardHeightCm}
+                          />
+                        )}
 
-                      {settings.showCutGuides && (
-                        <div className="pointer-events-none absolute inset-0 border border-slate-400/60" />
-                      )}
-                    </div>
-                  );
-                })}
+                        {settings.showCutGuides && (
+                          <div className="pointer-events-none absolute inset-0 border border-slate-400/60" />
+                        )}
+                      </div>
+                    );
+                  })}
 
-                {cards.length === 0 && (
-                  <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-                    <div className="bg-white/95 border border-slate-200 rounded-lg px-4 py-3 shadow-sm">
-                      <p className="text-xs font-medium text-slate-700">
-                        {layoutResult.cardsPerPage} card slots ready on this {settings.paperSize} page
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Add employee cards above to populate the sheet.
-                      </p>
+                  {cards.length === 0 && (
+                    <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+                      <div className="bg-white/95 border border-slate-200 rounded-lg px-4 py-3 shadow-sm">
+                        <p className="text-xs font-medium text-slate-700">
+                          {layoutResult.cardsPerPage} card slots ready on this {settings.paperSize} page
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Add employees manually or import an Excel file above to populate the sheet.
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               {/* Pagination Controls */}
